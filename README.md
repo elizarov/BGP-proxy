@@ -19,15 +19,16 @@ of IP address prefix sets and is processes from top to bottom. Each line starts 
 * `<host-name>` a host name. It gets resolved periodically via DNS and the IP addresses it resolves to are used.
 * `*.<host-name-suffix>` matches all host names that end with a specified suffix. It is supported only in DNS proxy mode. 
 
-Configuration file gets automatically reloaded from disk when its change is detected. No restart is needed.
+The proxy lowercases configured host names and wildcard masks when it reads the file.
+It reloads the file automatically when it detects a change. No restart is needed.
 
 ## DNS proxy mode
 
 When launched with DNS proxy mode (see [command line parameters](#command-line-parameters)) it additionally works
-as a DNS proxy, accepting DNS requests on port 53 over both UDP and TCP. It forwards all supported requrests to the
-downstream nameservers and returns them back without changes. It caches successful results of `A` queries. 
-The cache is used to support `*.<dns-suffix>` wildcard as a source of IP  address prefixes. 
-All the matching DNS queries that go via the DNS proxy get their resolved IP addresses added.
+as a DNS proxy, accepting DNS requests on port 53 over both UDP and TCP. The proxy uses lowercase names for
+upstream queries and cache lookups. Replies echo the spelling of the client's original question.
+The proxy caches successful `A` queries and adds the resulting IP addresses to matching wildcard rules.
+For example, `*.Apple.com` matches `api-spotlight.smoot.APPLE.COM`.
 
 The cache is also used to respond to further `A` queries until the records expire. The DNS names from the 
 configuration are continuously resolved on expiration and saved to cache, thus the cache for those names is 

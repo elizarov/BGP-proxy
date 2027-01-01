@@ -91,8 +91,8 @@ fun parseConfigFile(configFile: String): ConfigParseResult {
             if (sourceSpec.isEmpty() || sourceSpec[0] in '0'..'9') "ip" else "dns"
         ).trim()
         val source: ConfigSource? = when (sourceType.lowercase()) {
-            "bgp" -> BgpRemoteSource(sourceSpec)
-            "dns" -> DnsHostName(sourceSpec)
+            "bgp" -> BgpRemoteSource(sourceSpec.lowercase())
+            "dns" -> DnsHostName(sourceSpec.lowercase())
             "ip" -> parsePrefixOrNull(sourceSpec)
             else -> null
         }

@@ -123,6 +123,20 @@ fun String.toDnsName(): DnsName? {
 class DnsName(val label: ByteArray, val next: DnsName? = null) : DnsData {
     private var hash = 0
 
+    // DNS case folding only applies to ASCII letters. Keep the original bytes for client replies.
+    fun lowercase(): DnsName {
+        val lowerNext = next?.lowercase()
+        var lowerLabel = label
+        for (i in label.indices) {
+            val c = label[i].toInt()
+            if (c in 'A'.code..'Z'.code) {
+                if (lowerLabel === label) lowerLabel = label.copyOf()
+                lowerLabel[i] = (c + ('a' - 'A')).toByte()
+            }
+        }
+        return if (lowerLabel === label && lowerNext === next) this else DnsName(lowerLabel, lowerNext)
+    }
+
     override fun equals(other: Any?): Boolean =
         this === other || other is DnsName && label.contentEquals(other.label) && next == other.next
 
@@ -220,6 +234,11 @@ data class DnsQuestion(
     val qType: UShort,
     val qClass: UShort
 ) {
+    fun lowercase(): DnsQuestion {
+        val name = qName.lowercase()
+        return if (name === qName) this else copy(qName = name)
+    }
+
     override fun toString(): String = buildString {
         append(qName)
         append(' ')

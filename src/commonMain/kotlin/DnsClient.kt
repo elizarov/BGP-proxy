@@ -84,31 +84,38 @@ class DnsClient(
         val flags = DnsFlag.RD.value(1).toUShort()
         val startMark = TimeSource.Monotonic.markNow()
         val response = queryImpl(flags, question)
-        if (response?.isResolveResponse(question) == false) return ResolveResult.Err("Unexpected response $response")
+        if (response != null && (!response.matches(question) || !response.isRecursiveResponse())) {
+            return ResolveResult.Err("Unexpected response $response")
+        }
         return saveResolveResult(question.qName, response, startMark = startMark)
     }
 
     private fun DnsQuestion.isResolveQuestion(flags: UShort): Boolean =
         qType == DnsType.A.code && qClass == DnsClass.IN.code && DnsFlag.RD.get(flags) == 1
 
-    private fun DnsMessage.isResolveResponse(question: DnsQuestion): Boolean =
-        this.question == question && DnsFlag.RA.get(flags) == 1 && DnsFlag.QR.get(flags) == 1
+    private fun DnsMessage.matches(request: DnsQuestion): Boolean =
+        question == request || question?.lowercase() == request
+
+    private fun DnsMessage.isRecursiveResponse(): Boolean =
+        DnsFlag.RA.get(flags) == 1 && DnsFlag.QR.get(flags) == 1
 
     suspend fun query(id: UShort, flags: UShort, question: DnsQuestion, src: DnsQuerySource): DnsMessage? {
+        val request = question.lowercase()
         val isResolveQuestion = question.isResolveQuestion(flags)
         if (isResolveQuestion) {
-            cache.getResolveAnswer(question.qName)?.let { answer ->
+            cache.getResolveAnswer(request.qName)?.let { answer ->
                 val responseFlags = (flags.toInt() or DnsFlag.RA.value(1) or DnsFlag.QR.value(1)).toUShort()
-                logResolveResult(src, question.qName, answer.toResolveResult())
+                logResolveResult(src, request.qName, answer.toResolveResult())
                 return DnsMessage(id, responseFlags, question, answer)
             }
         }
         val startMark = TimeSource.Monotonic.markNow()
-        val response = queryImpl(flags, question)
-        if (isResolveQuestion && response?.isResolveResponse(question) == true) {
-            saveResolveResult(question.qName, response, src, delayUpdated = true, startMark = startMark)
+        val response = queryImpl(flags, request) ?: return null
+        if (!response.matches(request)) return response.copy(id = id)
+        if (isResolveQuestion && response.isRecursiveResponse()) {
+            saveResolveResult(request.qName, response, src, delayUpdated = true, startMark = startMark)
         }
-        return response?.copy(id = id)
+        return response.copy(id = id, question = question)
     }
 
     private suspend fun queryImpl(flags: UShort, question: DnsQuestion): DnsMessage? {
